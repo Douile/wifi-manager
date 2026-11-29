@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi Manager</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --text: #1b1f24; --muted: #667085;
+    --border: #e0e3e8; --accent: #2563eb; --accent-text: #ffffff;
+    --danger: #dc2626; --ok: #16a34a; --warn: #d97706;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --surface: #181c22; --text: #e8eaed; --muted: #98a2b3;
+      --border: #2a3038; --accent: #3b82f6; --accent-text: #ffffff;
+      --danger: #f87171; --ok: #4ade80; --warn: #fbbf24;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .top {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    padding: 1rem 1.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .top h1 { margin: 0; font-size: 1.25rem; flex: 1; }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 2rem; }
+  h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+  h3 { margin: 0; font-size: 1rem; display: inline; }
+  h4 { margin: 1rem 0 .4rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
+  .section-head h2 { margin: 0; }
+
+  button {
+    font: inherit; padding: .35rem .75rem; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .6; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.danger { color: var(--danger); }
+  button.link { border: none; background: none; padding: 0 .25rem; color: var(--accent); }
+
+  .status { font-size: .85rem; color: var(--muted); }
+  .status.offline { color: var(--danger); }
+
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .6rem .9rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: .8rem; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  td.actions, .actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+  td.actions { border-bottom: none; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .countdown { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ok); }
+  .countdown.soon { color: var(--warn); }
+
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .card > header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .4rem 0; border-top: 1px solid var(--border); }
+  li:first-child { border-top: none; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  .empty { color: var(--muted); margin: 0; font-size: .9rem; }
+  .badge { font-size: .7rem; padding: .1rem .45rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); margin-left: .4rem; }
+  .badge.active { color: var(--ok); border-color: var(--ok); }
+
+  dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); padding: 1.25rem; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog h2 { margin-bottom: 1rem; }
+  .field { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .85rem; font-size: .9rem; }
+  .field.inline { flex-direction: row; align-items: center; gap: .6rem; }
+  .field input:not([type=checkbox]), .field select {
+    font: inherit; padding: .45rem .6rem; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field small { color: var(--muted); }
+  .input-row { display: flex; gap: .4rem; }
+  .input-row input { flex: 1; min-width: 0; }
+  .error { color: var(--danger); margin: 0 0 .75rem; min-height: 1em; font-size: .9rem; }
+  .form-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+  .form-actions .danger { margin-right: auto; }
+  .qr-box { background: #fff; border-radius: 8px; padding: .5rem; margin: 0 auto 1rem; max-width: 280px; min-height: 120px; }
+  .qr-box svg { display: block; width: 100%; height: auto; }
+  .qr-caption { text-align: center; margin: 0 0 1rem; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Wi-Fi Manager</h1>
+  <span id="status" class="status">Loading…</span>
+</header>
+
+<main>
+  <section>
+    <h2>Active sessions</h2>
+    <div id="sessions"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Networks</h2>
+      <button class="primary" id="new-network">+ New network</button>
+    </div>
+    <div id="networks" class="grid"></div>
+  </section>
+</main>
+
+<dialog id="dialog"><form id="form"></form></dialog>
+<dialog id="qr-dialog"><div id="qr-body"></div></dialog>
+
+<script>
+"use strict";
+
+const $ = (sel) => document.querySelector(sel);
+
+// Build DOM nodes without innerHTML, so user-supplied text is never interpreted as markup.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  for (const child of children.flat()) {
+    if (child != null) node.append(child);
+  }
+  return node;
+}
+
+const btn = (label, onclick, className = "") => el("button", { type: "button", className, onclick }, label);
+
+// ---------- API ----------
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error((await res.text()) || res.statusText);
+  return res.status === 204 ? null : res.json();
+}
+
+// ---------- State & refresh ----------
+
+let state = { networks: [], users: [] };
+const revealed = new Set(); // activation ids whose password is currently shown
+let lastExpiryRefresh = 0;
+
+async function refresh() {
+  try {
+    const [networks, users] = await Promise.all([api("GET", "/networks"), api("GET", "/users")]);
+    state = { networks, users };
+    render();
+    setStatus(true, "Updated " + new Date().toLocaleTimeString());
+  } catch (err) {
+    setStatus(false, "Connection problem, retrying… (" + err.message + ")");
+  }
+}
+
+function setStatus(ok, text) {
+  const s = $("#status");
+  s.textContent = text;
+  s.classList.toggle("offline", !ok);
+}
+
+// Run a one-off action, then refresh; surface errors to the user.
+async function run(fn) {
+  try {
+    await fn();
+    await refresh();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ---------- Formatting ----------
+
+function fmtDuration(ms) {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  if (h) return `${h}h ${pad(m)}m ${pad(s)}s`;
+  if (m) return `${m}m ${pad(s)}s`;
+  return `${s}s`;
+}
+
+const fmtTime = (iso) => new Date(iso).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// ---------- Rendering ----------
+
+function render() {
+  renderSessions();
+  renderNetworks();
+  tick();
+}
+
+function renderSessions() {
+  const box = $("#sessions");
+  box.replaceChildren();
+
+  const sessions = state.networks
+    .flatMap((n) => n.active_passwords.map((a) => ({ ...a, network: n })))
+    .sort((a, b) => new Date(a.end_time) - new Date(b.end_time));
+
+  if (!sessions.length) {
+    box.append(el("p", { className: "empty" }, "No active sessions."));
+    return;
+  }
+
+  const head = el("tr", {}, ["User", "Network", "Password", "Time left", "Ends", ""].map((h) => el("th", {}, h)));
+  const table = el("table", {}, el("thead", {}, head), el("tbody", {}, sessions.map(sessionRow)));
+  box.append(el("div", { className: "table-wrap" }, table));
+}
+
+function sessionRow(s) {
+  const shown = revealed.has(s.activation_id);
+  const toggle = el("button", {
+    type: "button",
+    className: "link",
+    onclick: () => {
+      if (shown) revealed.delete(s.activation_id);
+      else revealed.add(s.activation_id);
+      render();
+    },
+  }, shown ? "Hide" : "Show");
+
+  const left = el("span", { className: "countdown" });
+  left.dataset.end = s.end_time;
+
+  return el("tr", {},
+    el("td", {}, s.user_name),
+    el("td", {}, s.network.name),
+    el("td", {}, el("code", {}, shown ? s.password : "••••••••"), toggle),
+    el("td", {}, left),
+    el("td", {}, fmtTime(s.end_time)),
+    el("td", { className: "actions" },
+      btn("QR code", () => showQr(s)),
+      btn("Edit end", () => editSession(s)),
+      btn("End now", () => endNow(s), "danger"),
+    ),
+  );
+}
+
+function renderNetworks() {
+  const box = $("#networks");
+  box.replaceChildren();
+
+  if (!state.networks.length) {
+    box.append(el("p", { className: "empty" }, "No networks yet. Create one to get started."));
+    return;
+  }
+
+  for (const n of state.networks) {
+    const users = state.users.filter((u) => u.network_id === n.id);
+    const activeUserIds = new Set(n.active_passwords.map((a) => a.user_id));
+
+    const ssidList = n.ssids.length
+      ? el("ul", {}, n.ssids.map((s) => el("li", {},
+          el("span", {}, el("strong", {}, s.ssid), " ", el("span", { className: "muted" }, `${s.band} · ${s.bssid}`)),
+          btn("Edit", () => editSsid(s)),
+        )))
+      : el("p", { className: "empty" }, "No SSIDs.");
+
+    const userList = users.length
+      ? el("ul", {}, users.map((u) => el("li", {},
+          el("span", {},
+            el("strong", {}, u.name),
+            activeUserIds.has(u.id) ? el("span", { className: "badge active" }, "active") : null,
+            u.description ? el("div", { className: "muted" }, u.description) : null,
+          ),
+          el("span", { className: "actions" },
+            btn("Start session", () => startSession(u)),
+            btn("Edit", () => editUser(u)),
+          ),
+        )))
+      : el("p", { className: "empty" }, "No users.");
+
+    box.append(el("section", { className: "card" },
+      el("header", {},
+        el("div", {},
+          el("h3", {}, n.name),
+          n.disable_when_not_in_use ? el("span", { className: "badge" }, "disabled when idle") : null,
+        ),
+        el("div", { className: "actions" },
+          btn("Edit", () => editNetwork(n)),
+          btn("+ SSID", () => newSsid(n)),
+          btn("+ User", () => newUser(n)),
+        ),
+      ),
+      el("h4", {}, "SSIDs"), ssidList,
+      el("h4", {}, "Users"), userList,
+    ));
+  }
+}
+
+// Update every countdown once per second without re-rendering.
+function tick() {
+  const now = Date.now();
+  let expired = false;
+  document.querySelectorAll("[data-end]").forEach((node) => {
+    const ms = new Date(node.dataset.end) - now;
+    if (ms <= 0) {
+      node.textContent = "ended";
+      expired = true;
+    } else {
+      node.textContent = fmtDuration(ms);
+      node.classList.toggle("soon", ms < 5 * 60 * 1000);
+    }
+  });
+  // An expired session should disappear; re-fetch, but not more than every 5s.
+  if (expired && now - lastExpiryRefresh > 5000) {
+    lastExpiryRefresh = now;
+    refresh();
+  }
+}
+
+// ---------- Random generators (cryptographically secure) ----------
+
+// Uniform random integer in [0, max), using rejection sampling to avoid modulo bias.
+function randInt(max) {
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buf);
+  } while (buf[0] >= limit);
+  return buf[0] % max;
+}
+
+// Locally administered, unicast MAC address (safe to invent; never clashes with a vendor OUI).
+function randomMac() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  bytes[0] = (bytes[0] | 0x02) & 0xfe;
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(":");
+}
+
+// 20 printable ASCII characters with at least one lowercase, uppercase, digit and special.
+// Valid for WPA2-PSK and WPA3-SAE (8-63 characters).
+function randomPassword(length = 20) {
+  const sets = ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789", "!#$%&*+-=?@^_"];
+  const all = sets.join("");
+  const chars = sets.map((s) => s[randInt(s.length)]);
+  while (chars.length < length) chars.push(all[randInt(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) { // Fisher-Yates shuffle
+    const j = randInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+// ---------- Generic form dialog ----------
+
+function openForm({ title, fields, submitLabel = "Save", onSubmit, onDelete, deleteConfirm }) {
+  const dlg = $("#dialog");
+  const form = $("#form");
+  const error = el("p", { className: "error" });
+  const inputs = {};
+
+  const rows = fields.map((f) => {
+    let input;
+    if (f.type === "select") {
+      const options = f.value == null || f.options.includes(f.value) ? f.options : [f.value, ...f.options];
+      input = el("select", {}, options.map((o) => el("option", { value: o, textContent: o })));
+      if (f.value != null) input.value = f.value;
+    } else if (f.type === "checkbox") {
+      input = el("input", { type: "checkbox", checked: !!f.value });
+    } else {
+      input = el("input", {
+        type: f.type || "text",
+        value: f.value ?? "",
+        required: !!f.required,
+        placeholder: f.placeholder || "",
+        autocomplete: "off",
+      });
+      if (f.min != null) input.min = f.min;
+    }
+    inputs[f.name] = input;
+    const control = f.generate
+      ? el("div", { className: "input-row" }, input,
+          el("button", {
+            type: "button",
+            onclick: () => {
+              input.value = f.generate();
+              input.focus();
+            },
+          }, "Generate"))
+      : input;
+    return el("label", { className: f.type === "checkbox" ? "field inline" : "field" },
+      el("span", {}, f.label), control, f.hint ? el("small", {}, f.hint) : null);
+  });
+
+  const submit = el("button", { type: "submit", className: "primary" }, submitLabel);
+  const deleteBtn = onDelete
+    ? el("button", {
+        type: "button",
+        className: "danger",
+        onclick: async () => {
+          if (!confirm(deleteConfirm || "Delete this item?")) return;
+          error.textContent = "";
+          try {
+            await onDelete();
+            dlg.close();
+            refresh();
+          } catch (err) {
+            error.textContent = err.message;
+          }
+        },
+      }, "Delete")
+    : null;
+  form.replaceChildren(
+    el("h2", {}, title),
+    ...rows,
+    error,
+    el("div", { className: "form-actions" }, deleteBtn, el("button", { type: "button", onclick: () => dlg.close() }, "Cancel"), submit),
+  );
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const values = {};
+    for (const f of fields) {
+      const i = inputs[f.name];
+      values[f.name] = f.type === "checkbox" ? i.checked : f.type === "number" ? Number(i.value) : i.value;
+    }
+    submit.disabled = true;
+    error.textContent = "";
+    try {
+      await onSubmit(values);
+      dlg.close();
+      refresh();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      submit.disabled = false;
+    }
+  };
+
+  dlg.showModal();
+  form.querySelector("input, select")?.focus();
+}
+
+// ---------- Actions ----------
+
+const networkFields = (n = {}) => [
+  { name: "name", label: "Name", required: true, value: n.name },
+  { name: "disable_when_not_in_use", label: "Disable when not in use", type: "checkbox", value: n.disable_when_not_in_use },
+];
+
+const newNetwork = () => openForm({
+  title: "New network", submitLabel: "Create", fields: networkFields(),
+  onSubmit: (v) => api("POST", "/networks", v),
+});
+
+const editNetwork = (n) => openForm({
+  title: "Edit network", fields: networkFields(n),
+  onSubmit: (v) => api("PATCH", `/networks/${n.id}`, v),
+});
+
+const ssidFields = (s = {}) => [
+  { name: "ssid", label: "SSID", required: true, value: s.ssid },
+  { name: "bssid", label: "BSSID", required: true, value: s.bssid, placeholder: "aa:bb:cc:dd:ee:ff", generate: randomMac },
+  { name: "band", label: "Band", type: "select", options: ["2.4GHz", "5GHz"], value: s.band },
+];
+
+const newSsid = (n) => openForm({
+  title: `New SSID on ${n.name}`, submitLabel: "Create", fields: ssidFields(),
+  onSubmit: (v) => api("POST", "/ssids", { network_id: n.id, ...v }),
+});
+
+const editSsid = (s) => openForm({
+  title: "Edit SSID", fields: ssidFields(s),
+  onSubmit: (v) => api("PATCH", `/ssids/${s.id}`, v),
+  onDelete: () => api("DELETE", `/ssids/${s.id}`),
+  deleteConfirm: `Delete SSID "${s.ssid}"?`,
+});
+
+const userFields = (u = null) => [
+  { name: "name", label: "Name", required: true, value: u?.name },
+  { name: "description", label: "Description", value: u?.description },
+  {
+    name: "password", label: "Password", required: !u, generate: randomPassword,
+    hint: u ? "Leave blank to keep the current password" : undefined,
+  },
+];
+
+const newUser = (n) => openForm({
+  title: `New user on ${n.name}`, submitLabel: "Create", fields: userFields(),
+  onSubmit: (v) => api("POST", "/users", { network_id: n.id, ...v }),
+});
+
+const editUser = (u) => openForm({
+  title: "Edit user", fields: userFields(u),
+  onSubmit: (v) => {
+    const body = { ...v };
+    if (!body.password) delete body.password; // blank = keep existing
+    return api("PATCH", `/users/${u.id}`, body);
+  },
+  onDelete: () => api("DELETE", `/users/${u.id}`),
+  deleteConfirm: `Delete user "${u.name}" and all of their sessions? Their password stops working at the next router sync.`,
+});
+
+const startSession = (u) => openForm({
+  title: `Start session for ${u.name}`, submitLabel: "Start",
+  fields: [{
+    name: "end_time", label: "Ends at", type: "datetime-local", required: true,
+    value: toLocalInput(new Date(Date.now() + 60 * 60 * 1000)), // default: one hour from now
+    min: toLocalInput(new Date()),
+  }],
+  onSubmit: (v) => {
+    const start = new Date();
+    const end = new Date(v.end_time);
+    if (!(end > start)) throw new Error("The end time must be in the future.");
+    return api("POST", "/user_activations", {
+      user_id: u.id,
+      network_id: u.network_id,
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+    });
+  },
+});
+
+const editSession = (s) => openForm({
+  title: `Edit session end for ${s.user_name}`,
+  fields: [{ name: "end_time", label: "Ends at", type: "datetime-local", required: true, value: toLocalInput(s.end_time) }],
+  onSubmit: (v) => api("PATCH", `/user_activations/${s.activation_id}`, { end_time: new Date(v.end_time).toISOString() }),
+});
+
+const endNow = (s) => {
+  if (!confirm(`End the session for ${s.user_name} now?`)) return;
+  run(() => api("PATCH", `/user_activations/${s.activation_id}`, { end_time: new Date().toISOString() }));
+};
+
+// ---------- Wi-Fi QR code ----------
+
+// The uqr library is served by the API itself (/uqr.mjs) and loaded on first use.
+const UQR_URL = "/uqr.mjs";
+let uqrPromise = null;
+
+function loadUqr() {
+  if (!uqrPromise) {
+    uqrPromise = import(UQR_URL).catch((err) => {
+      uqrPromise = null; // allow a retry next time
+      throw err;
+    });
+  }
+  return uqrPromise;
+}
+
+// Payload format understood by the iOS and Android camera apps:
+// WIFI:T:WPA;S:<ssid>;P:<password>;H:false;;
+// Special characters are backslash-escaped; all-hex values must be wrapped in quotes.
+function wifiQrText(ssid, password) {
+  const field = (v) => (/^[0-9a-fA-F]+$/.test(v) ? `"${v}"` : v.replace(/([\\;,":])/g, "\\$1"));
+  return `WIFI:T:WPA;S:${field(ssid)};P:${field(password)};H:false;;`;
+}
+
+// Draw a uqr matrix (2D array of booleans) as SVG, with the 4-module quiet zone scanners need.
+function qrToSvg(matrix, quiet = 4) {
+  const ns = "http://www.w3.org/2000/svg";
+  const dim = matrix.length + quiet * 2;
+  let d = "";
+  matrix.forEach((row, y) => row.forEach((dark, x) => {
+    if (dark) d += `M${x + quiet} ${y + quiet}h1v1h-1z`;
+  }));
+
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${dim} ${dim}`);
+  svg.setAttribute("shape-rendering", "crispEdges");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Wi-Fi QR code");
+
+  const bg = document.createElementNS(ns, "rect");
+  bg.setAttribute("width", dim);
+  bg.setAttribute("height", dim);
+  bg.setAttribute("fill", "#fff");
+
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "#000");
+
+  svg.append(bg, path);
+  return svg;
+}
+
+function showQr(session) {
+  const ssids = [...new Set(session.network.ssids.map((x) => x.ssid))];
+  if (!ssids.length) {
+    alert(`Network "${session.network.name}" has no SSIDs, so there is nothing to connect to.`);
+    return;
+  }
+
+  const dlg = $("#qr-dialog");
+  const box = el("div", { className: "qr-box" });
+  const caption = el("p", { className: "muted qr-caption" });
+
+  const draw = async () => {
+    try {
+      const { encode } = await loadUqr();
+      const { data } = encode(wifiQrText(select ? select.value : ssids[0], session.password), { ecc: "M" });
+      box.replaceChildren(qrToSvg(data));
+      caption.textContent = "Scan with a phone camera to join.";
+    } catch (err) {
+      box.replaceChildren();
+      caption.textContent = `Could not generate the QR code: ${err.message}`;
+    }
+  };
+
+  // Several different SSIDs (e.g. separate names per band): let the user pick one.
+  const select = ssids.length > 1
+    ? el("select", { onchange: draw }, ssids.map((name) => el("option", { value: name, textContent: name })))
+    : null;
+
+  $("#qr-body").replaceChildren(
+    el("h2", {}, `Join Wi-Fi: ${session.user_name}`),
+    select
+      ? el("label", { className: "field" }, el("span", {}, "Network name (SSID)"), select)
+      : el("p", { className: "qr-caption" }, el("strong", {}, ssids[0])),
+    box,
+    caption,
+    el("div", { className: "form-actions" }, el("button", { type: "button", className: "primary", onclick: () => dlg.close() }, "Close")),
+  );
+
+  caption.textContent = "Generating…";
+  dlg.showModal();
+  draw();
+}
+
+// ---------- Start ----------
+
+$("#new-network").onclick = newNetwork;
+refresh();
+setInterval(refresh, 5000);
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
