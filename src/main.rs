@@ -480,13 +480,13 @@ async fn main() {
         .route("/", get(index))
         .route("/uqr.mjs", get(uqr_js))
         .route("/networks", post(create_network).get(list_networks))
-        .route("/networks/:id", patch(update_network))
+        .route("/networks/{id}", patch(update_network))
         .route("/ssids", post(create_ssid))
-        .route("/ssids/:id", patch(update_ssid).delete(delete_ssid))
+        .route("/ssids/{id}", patch(update_ssid).delete(delete_ssid))
         .route("/users", post(create_user).get(list_users))
-        .route("/users/:id", patch(update_user).delete(delete_user))
+        .route("/users/{id}", patch(update_user).delete(delete_user))
         .route("/user_activations", post(create_user_activation))
-        .route("/user_activations/:id", patch(update_user_activation))
+        .route("/user_activations/{id}", patch(update_user_activation))
         .with_state(db);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
