@@ -31,7 +31,11 @@ impl IntoResponse for AppError {
                     (StatusCode::BAD_REQUEST, "end_time must be after start_time").into_response()
                 } else if e.code().as_deref() == Some("22P02") {
                     // invalid_text_representation, e.g. a malformed MAC address
-                    (StatusCode::BAD_REQUEST, "invalid value (check bssid format)").into_response()
+                    (
+                        StatusCode::BAD_REQUEST,
+                        "invalid value (check bssid format)",
+                    )
+                        .into_response()
                 } else {
                     eprintln!("database error: {e}");
                     (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response()
@@ -468,7 +472,9 @@ async fn main() {
         .await
         .expect("failed to connect to database");
 
-    init_schema(&db).await.expect("failed to initialize database schema");
+    init_schema(&db)
+        .await
+        .expect("failed to initialize database schema");
 
     let app = Router::new()
         .route("/", get(index))
