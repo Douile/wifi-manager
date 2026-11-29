@@ -451,7 +451,7 @@ async fn init_schema(db: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT pg_advisory_xact_lock(724815)")
         .execute(&mut *tx)
         .await?;
-    sqlx::raw_sql(include_str!("../schema.sql"))
+    sqlx::raw_sql(include_str!("./schema.sql"))
         .execute(&mut *tx)
         .await?;
     tx.commit().await
